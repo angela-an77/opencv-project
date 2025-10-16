@@ -4,7 +4,7 @@ import numpy as np
 
 def identify_hsv(event, x, y, flags, param):
     if event == cv2.EVENT_LBUTTONDOWN:
-        pixel_bgr = image[y, x]
+        pixel_bgr = param[y, x]
         # convert to hsv: needs an image
         pixel_hsv = cv2.cvtColor(pixel_bgr.reshape(1, 1, 3), cv2.COLOR_BGR2HSV)
         print("HSV:", pixel_hsv[0][0])
@@ -12,7 +12,8 @@ def identify_hsv(event, x, y, flags, param):
 def mask(image, lower_bound1, upper_bound1, lower_bound2=None, upper_bound2=None):
     blurred = cv2.GaussianBlur(image, (7,7), 0)
     hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
-    
+    h, s, v = cv2.split(hsv)
+     
     mask1 = cv2.inRange(hsv, lower_bound1, upper_bound1)
     #cv2.imshow("Mask", mask)
 
@@ -32,7 +33,7 @@ def mask(image, lower_bound1, upper_bound1, lower_bound2=None, upper_bound2=None
 
     masked_object = cv2.bitwise_and(image, image, mask=mask)
 
-    return mask, masked_object
+    return mask, masked_object, hsv
 
     #cv2.imshow("Dilated Mask", mask)
 
@@ -54,7 +55,27 @@ def find_outline(image, mask):
 def annotate_circle(image, center, radius):
     if center is not None:
         cv2.circle(image, center, radius, (0,0,0), 4)
-        cv2.circle(image, center, 6, (0,0,0), -1)
+        cv2.circle(image, center, 4, (0,0,0), -1)
+
+def mask_goal(image, mask):
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if contours:
+        contours = [contour for contour in contours if cv2.contourArea(contour) >= 50]
+        two_largest = sorted(contours, key=cv2.contourArea, reverse=True)[:2]
+    else:
+        two_largest = None
+
+    return two_largest
+
+def find_goal_box(image, contours):
+    boxes = []
+    for contour in contours:
+        rect = cv2.minAreaRect(contour)
+        box = cv2.boxPoints(rect)
+        box = np.round(box).astype(int)
+        boxes.append(box)
+    return boxes
+    
 
 """
 ap = argparse.ArgumentParser()
@@ -62,18 +83,24 @@ ap.add_argument("-i", "--image", required = True, help = "Path to to the image")
 args = vars(ap.parse_args())
 
 image = cv2.imread(args["image"])
-cv2.imshow("Field", image)
+cv2.imshow("Colors", image)
 
-cv2.setMouseCallback("Field", identify_hsv)
+cv2.setMouseCallback("Colors", identify_hsv)
 
 cv2.waitKey(0)
 
-cv2.imshow("Red Ball Mask", mask(image)[0])
+no_bright = mask(image, np.array([17, 100, 100]), np.array([30, 255, 280]))[2]
+brightened_image = mask(image, np.array([17, 100, 100]), np.array([30, 255, 280]))[3]
+
+cv2.imshow("No bright", cv2.cvtColor(no_bright, cv2.COLOR_HSV2BGR))
+cv2.imshow("Bright", cv2.cvtColor(brightened_image, cv2.COLOR_HSV2BGR))
+
+cv2.waitKey(0)
+
 cv2.imshow("Red Ball Masked", mask(image)[1])
 
 find_ball(image, mask_ball(image)[0])
 cv2.imshow("Red Ball Outlined", image)
-
 """
 
 
