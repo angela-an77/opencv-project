@@ -2,17 +2,17 @@ import cv2
 import argparse
 import numpy as np
 
-def identify_hsv(event, x, y, flags, param):
+def hsv_and_coord(event, x, y, flags, frame):
     if event == cv2.EVENT_LBUTTONDOWN:
-        pixel_bgr = param[y, x]
+        pixel_bgr = frame[y, x]
         # convert to hsv: needs an image
         pixel_hsv = cv2.cvtColor(pixel_bgr.reshape(1, 1, 3), cv2.COLOR_BGR2HSV)
-        print("HSV:", pixel_hsv[0][0])
+        print("HSV:", pixel_hsv[0][0],  "Pixel Coordinates: (",x,", ",y,")")
+        
 
 def mask(image, lower_bound1, upper_bound1, lower_bound2=None, upper_bound2=None):
     blurred = cv2.GaussianBlur(image, (7,7), 0)
     hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
-    h, s, v = cv2.split(hsv)
      
     mask1 = cv2.inRange(hsv, lower_bound1, upper_bound1)
     #cv2.imshow("Mask", mask)
@@ -75,6 +75,7 @@ def find_goal_box(image, contours):
         box = np.round(box).astype(int)
         boxes.append(box)
     return boxes
+
     
 
 """
