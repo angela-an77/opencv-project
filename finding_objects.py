@@ -2,6 +2,7 @@ import cv2
 import argparse
 import numpy as np
 
+# used to determine color bounds and goalpost coordinates
 def hsv_and_coord(event, x, y, flags, frame):
     if event == cv2.EVENT_LBUTTONDOWN:
         pixel_bgr = frame[y, x]
@@ -10,8 +11,10 @@ def hsv_and_coord(event, x, y, flags, frame):
         print("HSV:", pixel_hsv[0][0],  "Pixel Coordinates: (",x,", ",y,")")
         
 
+# masking colored objects
 def mask(image, lower_bound1, upper_bound1, lower_bound2=None, upper_bound2=None):
     blurred = cv2.GaussianBlur(image, (7,7), 0)
+    # hsv is less temperamental than bgr in differnt lighting
     hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
      
     mask1 = cv2.inRange(hsv, lower_bound1, upper_bound1)
@@ -23,6 +26,7 @@ def mask(image, lower_bound1, upper_bound1, lower_bound2=None, upper_bound2=None
         mask = cv2.morphologyEx(mask1, cv2.MORPH_OPEN, kernel, iterations = 1)
         mask = cv2.dilate(mask1, kernel, iterations = 1)
 
+    # for colors that wrap around both ends of spectrum (red)
     else:
         mask2 = cv2.inRange(hsv, lower_bound2, upper_bound2)
         combined_mask = cv2.bitwise_or(mask1, mask2)
@@ -37,7 +41,7 @@ def mask(image, lower_bound1, upper_bound1, lower_bound2=None, upper_bound2=None
 
     #cv2.imshow("Dilated Mask", mask)
 
-
+# find center and radius of ball and corners
 def find_outline(image, mask):
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     center = (0, 0)
@@ -52,11 +56,13 @@ def find_outline(image, mask):
 
     return center, radius
 
+# draw center and circle of ball and corners
 def annotate_circle(image, center, radius):
     if center is not None:
         cv2.circle(image, center, radius, (0,0,0), 4)
         cv2.circle(image, center, 4, (0,0,0), -1)
 
+# find contours of goalposts
 def mask_goal(image, mask):
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if contours:
@@ -67,6 +73,7 @@ def mask_goal(image, mask):
 
     return two_largest
 
+# find four corners of each goalpost
 def find_goal_box(image, contours):
     boxes = []
     for contour in contours:
@@ -76,7 +83,6 @@ def find_goal_box(image, contours):
         boxes.append(box)
     return boxes
 
-    
 
 """
 ap = argparse.ArgumentParser()

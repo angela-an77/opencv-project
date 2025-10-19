@@ -5,29 +5,33 @@ import finding_objects
 from collections import deque
 import time
 
+# get feed from phone
 cap = cv2.VideoCapture(0)
 start_time = time.time()
-frame_cnt = 0
+
+# check if camera has found goals yet
 y_goals_initialized = False
 p_goals_initialized = False
+# each goal's position will not change during game
 y_saved_rects = None
 p_saved_rects = None
+# x value of midpoint of each goal
+yx_midpoint = None
+px_midpoint = None
 
 # number of goals the yellow/purple TEAM has score (not how many went in THAT goal)
 y_goals = 0
 p_goals = 0
-yx_midpoint = None
-px_midpoint = None
 
 playing_status = True
 display_message = False
+
 
 if not cap.isOpened():
     print("Error: Could not open video stream or file")
     exit()
 
-cv2.namedWindow("Soccer in a box")
-
+cv2.namedWindow("Soccer in a Box")
 
 while True:
     # set color bounds (red wraps around in HSV)
@@ -46,12 +50,10 @@ while True:
     # y_lower_bound1 = np.array([17, 180, 75])
     # y_upper_bound1 = np.array([19, 250, 200])
     
-
     # at home
     y_lower_bound1 = np.array([19, 100, 75])
     y_upper_bound1 = np.array([20, 250, 250])
     
-
     p_lower_bound1 = np.array([130, 100, 60])
     p_upper_bound1 = np.array([170, 200, 170])
 
@@ -61,6 +63,7 @@ while True:
 
     if frame.shape[0] > 0:
 
+        # toggle playing or not playing
         def status_clicked(event, x, y, flags, frame):
             global playing_status
             if event == cv2.EVENT_LBUTTONDOWN:
@@ -71,7 +74,8 @@ while True:
                     #print(playing_status)
                     
         cv2.setMouseCallback("Soccer in a box", status_clicked, frame)
-        #
+        
+        # track goals only if status allows
         if playing_status == True:
             cv2.rectangle(frame, (1600, 10), (1905, 100), (0,255,0), -1)
             cv2.putText(frame, "PLAYING...", (1620, 70), cv2.FONT_HERSHEY_TRIPLEX, 1.5, (0, 0, 0), 2)
@@ -81,7 +85,7 @@ while True:
         
 
         
-        # scorebpard
+        # scoreboard
         cv2.rectangle(frame, (585, 45), (1365, 430), (51,51,51), -1)
         cv2.putText(frame, "S C O R E B O A R D", (805, 92), cv2.FONT_HERSHEY_TRIPLEX, 1, (255, 255, 255), 2)
 
@@ -98,6 +102,7 @@ while True:
         cv2.putText(frame, "TIME", (950, 370), cv2.FONT_HERSHEY_TRIPLEX, 0.75, (255, 255, 255), 1)
 
 
+        # countdown
         elapsed_time = int(time.time() - start_time)
         if elapsed_time == 0:
             cv2.rectangle(frame, (0, 0), (1920, 1080), (0,0,0), -1)
@@ -126,6 +131,7 @@ while True:
         height, width, channels = frame.shape
         #print("Height of video cam: {} px      Width of video cam: {} px      Number of channels: {} px".format(height, width, channels))
 
+        # find goals
         if y_goals_initialized is False and p_goals_initialized is False:
             y_mask = finding_objects.mask(frame, y_lower_bound1, y_upper_bound1)[0]
             p_mask = finding_objects.mask(frame, p_lower_bound1, p_upper_bound1)[0]
@@ -133,21 +139,23 @@ while True:
             y_contours = finding_objects.mask_goal(frame, y_mask)
             p_contours = finding_objects.mask_goal(frame, p_mask)
 
+            # save position of found goals
             if y_contours is not None:
                 y_boxes = finding_objects.find_goal_box(frame, y_contours)
                 y_saved_rects = y_boxes
                 y_goals_initialized = True
-        
 
             if p_contours is not None:
                 p_boxes = finding_objects.find_goal_box(frame, p_contours)
                 p_saved_rects = p_boxes
                 p_goals_initialized = True
             
+            # don't change once position of goals are established
             else:
                 y_boxes = y_saved_rects
                 p_boxes = p_saved_rects
 
+        # draw a separate rectangle around each goal post
         if y_saved_rects is not None and p_saved_rects is not None:
             for y_box in y_saved_rects:
                 cv2.drawContours(frame, [y_box], 0, (255,255,255), 2)
@@ -156,34 +164,42 @@ while True:
             
             # yellow goal
             if len(y_saved_rects) == 2:
+                # only looking at back goal
                 if cv2.contourArea(y_saved_rects[0]) > cv2.contourArea(y_saved_rects[1]):
                     yback_goal_post = y_saved_rects[0]
                 else:
                     yback_goal_post = y_saved_rects[1]
-
+                
+                # find x-coordinate of left and right bounds of [tilted] rectangle
                 yavg_x_left = (yback_goal_post[0][0] + yback_goal_post[1][0])/2
                 yavg_x_right = (yback_goal_post[2][0] + yback_goal_post[3][0])/2
                 
+                # calculate midpoint for goal detection
                 yx_midpoint = (yavg_x_left + (yavg_x_right - yavg_x_left)/2)
 
             # purple goal
             if len(p_saved_rects) == 2:
+                # only looking at back goal
                 if cv2.contourArea(p_saved_rects[0]) > cv2.contourArea(p_saved_rects[1]):
                     pback_goal_post = p_saved_rects[0]
                 else:
                     pback_goal_post = p_saved_rects[1]
 
+                # find x-coordinate of left and right bounds of [tilted] rectangle
                 pavg_x_left = (pback_goal_post[0][0] + pback_goal_post[1][0])/2
                 pavg_x_right = (pback_goal_post[2][0] + pback_goal_post[3][0])/2
                 
+                # calculate midpoint for goal detection
                 px_midpoint = (pavg_x_left + (pavg_x_right - pavg_x_left)/2)
             
 
+        # find corners
         g_mask = finding_objects.mask(frame, g_lower_bound1, g_upper_bound1)[0]
         b_mask = finding_objects.mask(frame, b_lower_bound1, b_upper_bound1)[0]
         g_center, g_radius = finding_objects.find_outline(frame, g_mask)
         b_center, b_radius = finding_objects.find_outline(frame, b_mask)
 
+        # find ball
         ball_mask = finding_objects.mask(frame, r_lower_bound1, r_upper_bound1, r_lower_bound2, r_upper_bound2)[0]    
         ball_center, ball_radius = finding_objects.find_outline(frame, ball_mask)
 
@@ -191,18 +207,18 @@ while True:
 
         for i in range(len(dims)):
             finding_objects.annotate_circle(frame, dims[i][0], dims[i][1])
-    
+
         if not any(dim[0] == (0, 0) for dim in dims):
             cv2.line(frame, ball_center, g_center, (0,0,0), 2)
             cv2.line(frame, ball_center, b_center, (0,0,0), 2)
        
-        """
+        """ 
+        # determine conditions to differentiate goal and no goal
         if ball_radius != 0:
             cv2.putText(frame, f"{ball_radius}, ({ball_center[0]}, {ball_center[1]})", (100, 100), cv2.FONT_HERSHEY_TRIPLEX, 1.5, (0, 0, 0), 2)
             cv2.putText(frame, f"{yx_midpoint}, {px_midpoint}", (100, 150), cv2.FONT_HERSHEY_TRIPLEX, 1.5, (0, 0, 0), 2)
             cv2.waitKey(1)
         """
-    
         
         
         # goal? if at any point in time, the center of the red ball is past the midway point 
@@ -219,6 +235,7 @@ while True:
                         display_message = True
                         msg_time = time.time()
 
+                        # toggle goal tracking off after scoring
                         playing_status = False
 
                     elif ball_center[0] >= px_midpoint and 70 <= ball_radius <= 91 and ball_center[1] < 640 and ball_center[0] < 1890:
@@ -228,8 +245,10 @@ while True:
                         display_message = True
                         msg_time = time.time()
 
+                        # toggle goal tracking off after scoring
                         playing_status = False
         
+        # display a banner for 2 seconds indicating who scored
         if display_message == True:
             if time.time() - msg_time > 2:
                 display_message = False
