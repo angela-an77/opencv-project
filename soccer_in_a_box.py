@@ -47,12 +47,12 @@ while True:
     b_upper_bound1 = np.array([110, 230, 250])
     
     # at school
-    # y_lower_bound1 = np.array([17, 180, 75])
-    # y_upper_bound1 = np.array([19, 250, 200])
+    y_lower_bound1 = np.array([14, 150, 75])
+    y_upper_bound1 = np.array([19, 250, 240])
     
     # at home
-    y_lower_bound1 = np.array([19, 100, 75])
-    y_upper_bound1 = np.array([20, 250, 250])
+    # y_lower_bound1 = np.array([19, 100, 75])
+    # y_upper_bound1 = np.array([20, 250, 250])
     
     p_lower_bound1 = np.array([130, 100, 60])
     p_upper_bound1 = np.array([170, 200, 170])
@@ -74,6 +74,9 @@ while True:
                     #print(playing_status)
                     
         cv2.setMouseCallback("Soccer in a box", status_clicked, frame)
+
+        # COMMENT OUT WHEN READY TO RUN
+        # cv2.setMouseCallback("Soccer in a box", finding_objects.hsv_and_coord, frame)
         
         # track goals only if status allows
         if playing_status == True:
@@ -84,7 +87,6 @@ while True:
             cv2.putText(frame, "PLAY AGAIN?", (1620, 70), cv2.FONT_HERSHEY_TRIPLEX, 1.25, (0, 0, 0), 2)
         
 
-        
         # scoreboard
         cv2.rectangle(frame, (585, 45), (1365, 430), (51,51,51), -1)
         cv2.putText(frame, "S C O R E B O A R D", (805, 92), cv2.FONT_HERSHEY_TRIPLEX, 1, (255, 255, 255), 2)
